@@ -1,0 +1,26 @@
+{
+  "shopping_list": [
+    "Toned Milk 1L",
+    "Greek Yogurt",
+    "Organic Bananas 1kg",
+    "Dark Chocolate 70%",
+    "Eggs 12 pack",
+    "Whole Wheat Bread",
+    "Paneer 200g",
+    "Curd 400g"
+  ],
+  "preferences": {
+    "brand_priority": "premium",
+    "prefer_organic": false,
+    "budget_conscious": false
+  },
+  "settings": {
+    "headless": false,
+    "hold_open_seconds": 60,
+    "search_wait_ms": 3000,
+    "login_wait_seconds": 10,
+    "max_candidates": 6,
+    "model": "gpt-4o-mini",
+    "user_data_dir": "./swiggy_user_data"
+  }
+}

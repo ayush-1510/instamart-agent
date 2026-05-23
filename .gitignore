@@ -1,0 +1,27 @@
+# Secrets
+.env
+
+# Browser session data
+swiggy_user_data/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+venv/
+.venv/
+
+# User config (contains personal shopping list)
+shopping_list.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
