@@ -9,17 +9,18 @@ Shopping List → Search Instamart → LLM picks best item → Click ADD → Rep
 ```
 
 1. Opens a Chromium browser with your saved Swiggy session
-2. For each item in your list, searches Instamart
-3. Extracts product cards (name, price, brand info) from search results
-4. Sends candidates to GPT-4o-mini which picks the best one based on brand quality, ratings, and value
-5. Clicks the ADD button for the chosen item
-6. Holds the browser open so you can review and checkout
+2. Clears any leftover cart items from previous runs
+3. For each item in your list, searches Instamart
+4. Extracts product cards (name, price, brand info) from search results
+5. Sends candidates to a local LLM (Ollama) which picks the best one based on brand quality, ratings, and value
+6. Clicks the ADD button for the chosen item, handles variant picker modals
+7. Holds the browser open so you can review and checkout
 
 ## Quick Start
 
 ```bash
 # Clone and setup
-git clone https://github.com/sriayus/instamart-agent.git
+git clone https://github.com/ayush-1510/instamart-agent.git
 cd instamart-agent
 python3 -m venv venv
 source venv/bin/activate
@@ -28,9 +29,9 @@ source venv/bin/activate
 pip install -e .
 playwright install chromium
 
-# Configure
-cp .env.example .env
-# Edit .env and add your OpenAI API key
+# Install Ollama (local LLM - free, no API key needed)
+curl -fsSL https://ollama.com/install.sh | sh
+ollama pull gemma3:4b
 
 # Create your shopping list
 instamart-agent --init
@@ -42,7 +43,7 @@ instamart-agent
 
 ## Installation
 
-**Requirements:** Python 3.11+, an OpenAI API key
+**Requirements:** Python 3.11+, [Ollama](https://ollama.com/)
 
 ```bash
 python3 -m venv venv
@@ -51,15 +52,21 @@ pip install -e .
 playwright install chromium
 ```
 
+### Ollama Setup
+
+Ollama runs AI models locally on your machine — completely free, no API keys, no rate limits.
+
+```bash
+# Install (macOS/Linux)
+curl -fsSL https://ollama.com/install.sh | sh
+
+# Pull the model (3.3 GB download, one-time)
+ollama pull gemma3:4b
+```
+
+Make sure Ollama is running before using the agent (`ollama serve` or it runs automatically on macOS).
+
 ## Configuration
-
-### Environment Variables
-
-Copy `.env.example` to `.env`:
-
-```
-OPENAI_API_KEY=sk-proj-your-key-here
-```
 
 ### Shopping List (`shopping_list.json`)
 
@@ -83,7 +90,7 @@ Create one with `instamart-agent --init`, then customize:
   "settings": {
     "headless": false,
     "hold_open_seconds": 60,
-    "model": "gpt-4o-mini"
+    "model": "gemma3:4b"
   }
 }
 ```
@@ -111,8 +118,8 @@ instamart-agent --dry-run
 # Headless mode (after you've logged in once)
 instamart-agent --headless
 
-# Use a different model
-instamart-agent --model gpt-4o
+# Use a different Ollama model
+instamart-agent --model llama3.2:3b
 ```
 
 ## First Run: Login
@@ -134,10 +141,10 @@ instamart-agent/
 │   ├── browser.py        # Playwright automation (search, extract, click)
 │   ├── cli.py            # Command-line interface
 │   ├── config.py         # Config loading/defaults
-│   └── llm.py            # OpenAI integration & prompt engineering
+│   └── llm.py            # Ollama integration & prompt engineering
 ├── shopping_list.json    # Your shopping list (git-ignored)
 ├── pyproject.toml        # Package definition
-├── .env.example          # API key template
+├── .env.example          # Optional env config
 ├── .gitignore
 ├── LICENSE
 └── README.md
@@ -149,20 +156,21 @@ instamart-agent/
 |---------|-----|
 | "Could not find search input" | Swiggy may have changed their UI. Inspect the page and update selectors in `browser.py` |
 | "No results found" for everything | Your session may have expired. Delete `swiggy_user_data/` and re-login |
-| LLM errors | Check your `OPENAI_API_KEY` is valid and has credits |
+| LLM errors / connection refused | Make sure Ollama is running: `ollama serve` |
 | Items not getting added | Item might be out of stock, or the ADD button selector changed |
 | Browser closes too fast | Increase `hold_open_seconds` in config |
+| OTP not received during login | Delete `swiggy_user_data/` and retry — anti-bot flags should handle it |
 
 ## Limitations
 
-- **Swiggy's DOM is not stable** — class names change on deploys. The JS extraction is heuristic-based and may need occasional tweaks.
+- **Swiggy's DOM is not stable** — class names change on deploys. The JS extraction uses `data-testid` attributes which are more stable, but may still need occasional tweaks.
 - **No payment automation** — the agent only adds to cart. You always checkout manually.
 - **Single quantity** — adds 1 of each item. Quantity support is not yet implemented.
 - **Availability varies by location** — results depend on your delivery address and time of day.
 
 ## Cost
 
-Each item = 1 GPT-4o-mini API call ≈ $0.001. A 10-item grocery list costs about 1 cent.
+**Free.** Ollama runs locally on your machine. No API keys, no subscriptions, no per-request charges.
 
 ## License
 
