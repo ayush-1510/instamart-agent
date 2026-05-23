@@ -3,7 +3,7 @@
 import asyncio
 from playwright.async_api import async_playwright
 
-from .browser import dismiss_popups, search_and_parse, add_item_to_cart
+from .browser import clear_cart, dismiss_popups, search_and_parse, add_item_to_cart
 from .llm import pick_best_item
 from .config import load_config
 
@@ -20,11 +20,16 @@ async def run_agent(config: dict | None = None):
         context = await p.chromium.launch_persistent_context(
             settings["user_data_dir"],
             headless=settings["headless"],
-            args=["--start-maximized"],
+            args=[
+                "--start-maximized",
+                "--disable-blink-features=AutomationControlled",
+            ],
+            ignore_default_args=["--enable-automation"],
             viewport={"width": 1280, "height": 900},
         )
 
         page = context.pages[0] if context.pages else await context.new_page()
+        await page.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => false})")
         await page.goto("https://www.swiggy.com/instamart", wait_until="domcontentloaded")
 
         print("\n--- Swiggy Instamart Agent ---")
@@ -34,6 +39,11 @@ async def run_agent(config: dict | None = None):
         await page.wait_for_timeout(settings["login_wait_seconds"] * 1000)
 
         await dismiss_popups(page)
+
+        print("Clearing cart from previous runs...")
+        await clear_cart(page)
+        await dismiss_popups(page)
+        print("Cart cleared. Starting shopping...\n")
 
         results = []
 
@@ -69,7 +79,7 @@ async def run_agent(config: dict | None = None):
                     status = "would_add"
                     print(f"  [DRY RUN] Would add to cart.\n")
                 else:
-                    added = await add_item_to_cart(page, best_idx)
+                    added = await add_item_to_cart(page, chosen["card_index"])
                     status = "added" if added else "add_failed"
                     print(f"  {'Added to cart!' if added else 'Could not add (may be out of stock).'}\n")
 
@@ -90,7 +100,10 @@ async def run_agent(config: dict | None = None):
             await dismiss_popups(page)
 
         _print_summary(results, settings["hold_open_seconds"])
-        await page.wait_for_timeout(settings["hold_open_seconds"] * 1000)
+        try:
+            await page.wait_for_timeout(settings["hold_open_seconds"] * 1000)
+        except Exception:
+            pass
 
 
 def _print_summary(results: list[dict], hold_seconds: int):

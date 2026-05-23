@@ -1,24 +1,10 @@
 import json
-import os
-
-from openai import AsyncOpenAI
+import httpx
 from dotenv import load_dotenv
 
 load_dotenv()
 
-_client: AsyncOpenAI | None = None
-
-
-def get_client() -> AsyncOpenAI:
-    global _client
-    if _client is None:
-        api_key = os.getenv("OPENAI_API_KEY")
-        if not api_key:
-            raise RuntimeError(
-                "OPENAI_API_KEY not set. Copy .env.example to .env and add your key."
-            )
-        _client = AsyncOpenAI(api_key=api_key)
-    return _client
+OLLAMA_URL = "http://localhost:11434/api/generate"
 
 
 def build_system_prompt(preferences: dict) -> str:
@@ -45,34 +31,40 @@ Selection Rules:
 3. Choose the most sensible quantity/pack size for a typical household need.
 4. {budget_note or "If all items seem equivalent, pick the one with the best price-to-value ratio."}
 5. {organic_note or "Consider freshness and quality indicators."}
+6. NEVER pick items marked "SOLD OUT".
 
-Return ONLY a JSON object: {{"selected_index": <int>, "reason": "<1 sentence>"}}"""
+You MUST respond with ONLY a JSON object in this exact format, nothing else:
+{{"selected_index": <int>, "reason": "<1 sentence>"}}"""
 
 
 async def pick_best_item(
     user_query: str, candidates: list[dict], preferences: dict, model: str
 ) -> tuple[int | None, str]:
-    """Uses LLM to pick the best item from search results."""
-    client = get_client()
+    """Uses local Ollama to pick the best item from search results."""
     system_prompt = build_system_prompt(preferences)
 
     formatted = [
         f"[{i}] {c['name']} — {c['price']} | {c['extra_info']}"
         for i, c in enumerate(candidates)
     ]
-    prompt = f"User wants: '{user_query}'\n\nAvailable items:\n" + "\n".join(formatted)
+    user_prompt = f"User wants: '{user_query}'\n\nAvailable items:\n" + "\n".join(formatted)
 
     try:
-        response = await client.chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": prompt},
-            ],
-            response_format={"type": "json_object"},
-        )
-        result = json.loads(response.choices[0].message.content)
-        return result.get("selected_index"), result.get("reason", "")
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.post(
+                OLLAMA_URL,
+                json={
+                    "model": model,
+                    "prompt": system_prompt + "\n\n" + user_prompt,
+                    "stream": False,
+                    "format": "json",
+                    "options": {"temperature": 0.1},
+                },
+            )
+            response.raise_for_status()
+            data = response.json()
+            result = json.loads(data["response"])
+            return result.get("selected_index"), result.get("reason", "")
     except Exception as e:
         print(f"  LLM error: {e}. Falling back to first item.")
         return 0, "Fallback: LLM unavailable, picking first result."

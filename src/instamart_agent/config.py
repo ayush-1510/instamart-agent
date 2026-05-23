@@ -22,7 +22,7 @@ DEFAULT_CONFIG = {
         "search_wait_ms": 3000,
         "login_wait_seconds": 10,
         "max_candidates": 6,
-        "model": "gpt-4o-mini",
+        "model": "gemma3:4b",
         "user_data_dir": "./swiggy_user_data",
     },
 }
